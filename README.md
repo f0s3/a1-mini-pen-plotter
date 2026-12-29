@@ -82,7 +82,7 @@ Stay beside the printer while it draws. Take the pen cover off before you print 
 
 ## If you like this project
 
-The app and the printed parts are free, and I plan to keep improving them. If they saved you from buying a plotter, you can buy me a coffee. Every bit helps me spend more time on projects like this one. Thank you!
+The app and the printed parts are free, and I plan to keep improving them. If you like what I do, you can buy me a coffee. Every bit helps me spend more time on projects like this one. Thank you!
 
 **[☕ Support me on Ko-fi](https://ko-fi.com/f0s30n3)**
 
