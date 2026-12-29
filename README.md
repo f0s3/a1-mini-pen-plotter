@@ -80,6 +80,14 @@ Stay beside the printer while it draws. Take the pen cover off before you print 
 | Small details are missing | Lower **Skip lines shorter than** |
 | The drawing is in the wrong place | Check that the paper covers the drawing area shown in the app |
 
+## If you like this project
+
+The app and the printed parts are free, and I plan to keep improving them. If they saved you from buying a plotter, you can buy me a coffee. Every bit helps me spend more time on projects like this one. Thank you!
+
+**[☕ Support me on Ko-fi](https://ko-fi.com/f0s30n3)**
+
+You can also give the [model on MakerWorld](https://makerworld.com/en/models/3963617) a boost, or star this page.
+
 ## Good to know
 
 This is a hobby project, not made or approved by Bambu Lab. Use it at your own risk.
