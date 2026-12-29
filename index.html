@@ -67,6 +67,7 @@ ol{padding-left:20px;margin:8px 0}li{margin:8px 0}#mkLetter{width:70px;text-alig
 <label class="chk"><input type="checkbox" id="match"><span>Match lines to the closest color</span></label></div>
 <div id="pieces"></div></section>
 <section><h2>Printer file</h2><p id="sum"></p><div id="sheetPick" class="row" hidden><label for="sheet" class="fix" id="sheetName">Sheet</label><select id="sheet"></select></div>
+<label for="filament">Filament loaded in your printer</label><select id="filament"></select><p class="hint" id="filamentHint"></p>
 <button class="main" id="save">Save printer file</button><button id="saveAll" style="width:100%;margin-top:8px" hidden>Save every sheet</button>
 <p class="hint" id="saved" role="status"></p></section>
 <section id="changeBox"><h2>Changing colors</h2><select id="change" aria-label="What happens between colors"><option value="pause">Pause until I press resume</option><option value="wait">Wait over the paper, no pause</option></select><p class="hint" id="changeHint"></p></section>
@@ -462,10 +463,14 @@ const PEN0={card:0.2,press:0.3,wait:30,waitChange:60,speed:41.5,travel:133,width
 const PLACE0={scale:100,rot:0,dx:0,dy:0,mirror:false};
 const TEXT0={size:3,lines:1,letters:1,words:1,slant:0,natural:0.5,margin:5,align:'left',join:false};
 const AREAS={full:{x:3,y:2,w:160,h:150},a6:{x:26,y:47.5,w:128,h:85}};
-const S={src:null,mode:'lines',tone:{...TONE0},place:{...PLACE0},cols:1,rows:1,sheet:0,colors:['#111111'],match:false,ops:[],change:'pause',area:'full',own:{...AREAS.full},pen:{...PEN0},tool:'move',view:'plate',input:'picture',text:{...TEXT0,seed:1,style:'neat',body:'Hello!\n\nThis was written by a 3D printer holding a pen. Change this text, pick a style, or teach it your own handwriting.'}};
+const S={src:null,mode:'lines',tone:{...TONE0},place:{...PLACE0},cols:1,rows:1,sheet:0,colors:['#111111'],match:false,ops:[],change:'pause',filament:'PLA',area:'full',own:{...AREAS.full},pen:{...PEN0},tool:'move',view:'plate',input:'picture',text:{...TEXT0,seed:1,style:'neat',body:'Hello!\n\nThis was written by a 3D printer holding a pen. Change this text, pick a style, or teach it your own handwriting.'}};
 let hands=[];try{const h=JSON.parse(localStorage.getItem('penplotter-hands')||'[]');if(Array.isArray(h))hands=h.filter(q=>q&&q.id&&q.glyphs)}catch{}
-const KEEP=['change','area','own','pen','text'];
-try{const o=JSON.parse(localStorage.getItem('penplotter')||'{}');for(const k of KEEP)if(o[k]!==undefined)S[k]=typeof S[k]==='object'?{...S[k],...o[k]}:o[k]}catch{}
+/** Bambu Studio only sends a file when its filament type matches a loaded one. Names and codes are Bambu's own for the A1 mini. */
+const FILAMENTS={PLA:['GFL99','Generic PLA'],PETG:['GFG99','Generic PETG'],'PLA-CF':['GFL98','Generic PLA-CF'],'PETG-CF':['GFG98','Generic PETG-CF'],TPU:['GFU99','Generic TPU']};
+const KEEP=['filament','change','area','own','pen','text'];
+try{const o=JSON.parse(localStorage.getItem('penplotter')||'{}');for(const k of KEEP)if(o[k]!==undefined)S[k]=typeof S[k]==='object'?{...S[k],...o[k]}:o[k];
+  if(o.pen&&!o.filament)S.filament='PETG'}catch{} // files were always PETG before there was a choice
+if(!Object.hasOwn(FILAMENTS,S.filament))S.filament='PLA'
 const remember=()=>{try{localStorage.setItem('penplotter',JSON.stringify(Object.fromEntries(KEEP.map(k=>[k,S[k]]))))}catch{}};
 const area=()=>S.area==='own'?S.own:AREAS[S.area];
 let R=null; // the current result: {k,lw,lh,sheets:[{groups}],all:[{l,c}]}
@@ -571,12 +576,15 @@ function code(sheet){return makeGcode(usable(sheet),TEMPLATE.start,opts())}
 async function picture(sheet,size){const c=el('canvas',{width:size,height:size}),x=c.getContext('2d'),k=size/PLATE;x.fillStyle='#fff';x.fillRect(0,0,size,size);x.lineWidth=Math.max(1,size/420);x.lineJoin='round';
   for(const g of sheet.groups){x.strokeStyle=S.colors[g.n-1];x.beginPath();for(const l of g.lines)l.forEach((p,i)=>x[i?'lineTo':'moveTo'](p[0]*k,size-p[1]*k));x.stroke()}
   return new Uint8Array(await(await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer())}
+/** Puts the chosen filament's name on a file made with the PETG template. */
+const relabel=t=>{const [code,name]=FILAMENTS[S.filament];return t.replaceAll('GFG99',code).replaceAll('Generic PETG @BBL A1M',name+' @BBL A1M').replace(/^(; filament_type = )PETG$/m,'$1'+S.filament).replace(/("filament_type": \[\s*")PETG"/,'$1'+S.filament+'"').replace(/(<filament [^>]*type=")PETG"/g,'$1'+S.filament+'"')};
 async function pack(sheet){
-  const {g,secs}=code(sheet),n=usable(sheet).length,enc=new TextEncoder(),head=TEMPLATE.head.replace(/(; total layer number: )\d+/,'$1'+n);
+  const {g,secs}=code(sheet),n=usable(sheet).length,enc=new TextEncoder(),head=relabel(TEMPLATE.head).replace(/(; total layer number: )\d+/,'$1'+n);
   const data=enc.encode(head+'; EXECUTABLE_BLOCK_START\n'+g.join('\n')+'\n; EXECUTABLE_BLOCK_END\n'),big=await picture(sheet,512),small=await picture(sheet,128),files=[];
   for(const [name,b64] of TEMPLATE.files){let d=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
     if(name.endsWith('plate_1.gcode'))d=data;else if(name.endsWith('.md5'))d=enc.encode(md5(data));else if(/plate_(no_light_)?1\.png$/.test(name))d=big;else if(name.endsWith('plate_1_small.png'))d=small;
-    else if(name.endsWith('slice_info.config'))d=enc.encode(new TextDecoder().decode(d).replace(/layer_ranges="0 \d+"/,`layer_ranges="0 ${n-1}"`).replace(/(key="prediction" value=")\d+/,'$1'+Math.round(secs)));
+    else if(name.endsWith('slice_info.config'))d=enc.encode(relabel(new TextDecoder().decode(d)).replace(/layer_ranges="0 \d+"/,`layer_ranges="0 ${n-1}"`).replace(/(key="prediction" value=")\d+/,'$1'+Math.round(secs)));
+    else if(name.endsWith('project_settings.config'))d=enc.encode(relabel(new TextDecoder().decode(d)));
     files.push([name,d])}
   return zip(files)}
 const download=(name,blob)=>{const u=URL.createObjectURL(blob),a=el('a',{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
@@ -610,7 +618,7 @@ function controls(){
   if(m==='wave'||m==='spiral'){slider(t,o,'amp','Wave height',0.2,3,0.1);slider(t,o,'wave','Wave length, mm',0.8,8,0.1)}
   slider(t,o,'detail','Simplify lines, mm',0.02,1,0.01);slider(t,o,'minLen','Skip lines shorter than, mm',0,10,0.1);
   const p=$('placeBox');p.replaceChildren();slider(p,S.place,'scale','Size, %',5,400,1);slider(p,S.place,'rot','Turn, degrees',-180,180,1);
-  $('cols').value=S.cols;$('rows').value=S.rows;$('match').checked=S.match;$('area').value=S.area;$('change').value=S.change;
+  $('cols').value=S.cols;$('rows').value=S.rows;$('match').checked=S.match;$('area').value=S.area;$('change').value=S.change;filamentControls();
   const a=$('areaBox');a.replaceChildren();
   if(S.area==='own'){const fix=()=>{const w=S.own;w.w=Math.min(w.w,REACH.x1-w.x);w.h=Math.min(w.h,REACH.y1-w.y);remember();controls();run()};
     number(a,S.own,'x','From the left, mm',REACH.x0,150,1,fix);number(a,S.own,'y','From the front, mm',REACH.y0,140,1,fix);number(a,S.own,'w','Width, mm',10,REACH.x1-REACH.x0,1,fix);number(a,S.own,'h','Height, mm',10,REACH.y1-REACH.y0,1,fix)}
@@ -626,6 +634,7 @@ function textControls(){
   const b=$('handBox'),f=()=>{remember();run()};b.replaceChildren();
   slider(b,T,'size','Height of small letters, mm',1.2,15,0.1,f);slider(b,T,'natural','Natural variation',0,2,0.05,f);slider(b,T,'slant','Lean, degrees',-30,40,1,f);slider(b,T,'letters','Space between letters',0,3,0.05,f);slider(b,T,'words','Space between words',0.3,3,0.05,f);slider(b,T,'lines','Space between lines',0.6,3,0.05,f);slider(b,T,'margin','Margin, mm',0,30,1,f);
   if(!T.style.startsWith('font:'))check(b,T,'join','Join small letters',f);const a=el('select');a.setAttribute('aria-label','Line up text');for(const [v,n] of[['left','Line up on the left'],['center','Centered'],['right','Line up on the right']])a.append(el('option',{value:v,textContent:n}));a.value=T.align;a.onchange=()=>{T.align=a.value;f()};b.append(a)}
+function filamentControls(){const s=$('filament');if(!s.options.length)s.append(...Object.keys(FILAMENTS).map(k=>el('option',{value:k,textContent:k})));s.value=S.filament;$('filamentHint').textContent='Choose a type you have loaded, so Bambu Studio lets you send the file. None of it is used.'+(S.filament==='TPU'?' TPU goes on the outside spool holder, not in the AMS.':'')}
 function show(){
   document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===S.tool));document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===S.view));
   if(!R){draw();return}const many=R.sheets.length>1,sh=R.sheets[S.sheet];$('views').hidden=!many;if(!many)S.view='plate';
@@ -712,6 +721,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){closePop();draw()}});
 $('mode').onchange=e=>{S.mode=e.target.value;controls();run()};$('resetTone').onclick=()=>{S.tone={...TONE0};controls();run()};$('resetPen').onclick=()=>{S.pen={...PEN0};remember();controls();show()};
 $('rot').onclick=()=>{S.place.rot=((Math.round(S.place.rot/90)*90+90+180)%360+360)%360-180;controls();run()};$('mir').onclick=()=>{S.place.mirror=!S.place.mirror;run()};$('fit').onclick=()=>{S.place={...S.place,scale:100,dx:0,dy:0};controls();run()};
 for(const k of['cols','rows'])$(k).onchange=()=>{S[k]=clamp(Math.round(+$(k).value)||1,1,6);$(k).value=S[k];S.place.dx=S.place.dy=0;S.sheet=0;cam.z=1;cam.x=cam.y=0;S.view=S.cols*S.rows>1?'all':'plate';run()};
+$('filament').onchange=e=>{S.filament=e.target.value;$('saved').textContent='';remember();filamentControls()};
 $('addCol').onclick=()=>{addColor();run()};$('match').onchange=e=>{S.match=e.target.checked;run()};
 $('takeCols').onclick=async()=>{if(!S.src)return;const c=await mainColors();if(!c.length)return;S.colors=c;S.match=c.length>1;S.ops=S.ops.map(o=>({...o,c:Math.min(o.c,c.length-1)}));controls();run()};
 $('change').onchange=e=>{S.change=e.target.value;remember();show()};

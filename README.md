@@ -9,7 +9,7 @@ It is **one HTML file**. There is nothing to install, it works without internet,
 ## What you need
 
 - A **Bambu Lab A1 mini**. The files are made for this printer only.
-- The **3D printed pen holder** this app was made for. The app relies on its exact pen position.
+- The [**3D printed pen holder** from MakerWorld](https://makerworld.com/en/models/3963617) this app was made for. The app relies on its exact pen position.
 - [Bambu Studio](https://bambulab.com/en/download/studio)
 - A pen 6 to 12 mm thick, paper, tape and a thin piece of card (about 0.2 mm, a bit thicker than a sheet of paper)
 
@@ -26,7 +26,8 @@ It is **one HTML file**. There is nothing to install, it works without internet,
 2. Under **Turn it into lines**, choose how it is drawn: follow the SVG's lines, outlines, straight shading, wavy shading or one big spiral. Contrast and brightness decide how much gets drawn.
 3. Set the size, angle and place. The biggest drawing is 160 × 150 mm. For something larger, split it over several sheets.
 4. Choose the **Drawing area** that matches your paper.
-5. Press **Save printer file**. You get a `.gcode.3mf` file.
+5. Under **Filament loaded in your printer**, choose a type you have loaded: PLA, PETG, PLA-CF, PETG-CF or TPU. No filament is used, but Bambu Studio only sends the file if the type matches.
+6. Press **Save printer file**. You get a `.gcode.3mf` file.
 
 There is an example in [`examples`](examples).
 
@@ -57,7 +58,7 @@ Click a badly read letter to leave it out, then press **Save and use it**. Style
 
 1. Tape the paper flat on the plate, where the app shows the drawing area.
 2. Open the saved file in Bambu Studio. **Don't slice it again.**
-3. Press **Print plate**. Choose any filament it accepts (the file is labelled PETG). No filament is used and nothing is heated.
+3. Press **Print plate**. Choose a filament of the type you picked in the app. No filament is used and nothing is heated.
 4. Turn **off** Auto Bed Leveling, Flow Dynamics Calibration and Timelapse, then send it. Keep the printer's speed on Standard.
 5. The printer homes, moves over the paper and waits there for 30 seconds, with the nozzle 10 mm above it. During that time:
    - snap the pen cover on
@@ -75,7 +76,7 @@ Stay beside the printer while it draws. Take the pen cover off before you print 
 | The pen doesn't touch the paper | Use a thinner card, or raise **Press after touching** a little under **Pen and speed** |
 | The pen presses too hard or tears the paper | Use a slightly thicker card, or lower **Press after touching** |
 | 30 seconds is too short | Raise **Time to set the pen** under **Pen and speed** |
-| Bambu Studio won't let you print | Pick a filament slot that holds PETG, and don't sync the filament list |
+| Bambu Studio won't let you print | In the app, choose a filament type you have loaded and save the file again. Don't sync the filament list |
 | Small details are missing | Lower **Skip lines shorter than** |
 | The drawing is in the wrong place | Check that the paper covers the drawing area shown in the app |
 
